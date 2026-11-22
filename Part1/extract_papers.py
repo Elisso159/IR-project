@@ -6,7 +6,7 @@ from elasticsearch import Elasticsearch, helpers
 from inverted_index import InvIndexing
 from text_proc import TextProcessing
 
-password = "********"
+password = "*******"
 
 def get_cf(file_path):
     with open(file_path, 'r', encoding='utf-8', errors='ignore') as cff:
