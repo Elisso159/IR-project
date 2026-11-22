@@ -2,10 +2,11 @@ import math
 from elasticsearch import Elasticsearch, helpers
 from text_proc import TextProcessing
 
+
 class VSM:
 	def __init__(self):
 		self.index = "my_inverted_index"
-		self.password = "********"
+		self.password = "******"
 		self.doc_id = "collection_metadata"
 		self.total_docs = 0
 		self.avg_doc_length = 0.0
@@ -32,8 +33,7 @@ class VSM:
 				es.close()
 
 
-	def calc_tf(self, freq, doc_id):
-		#Normalized tf 
+	def calc_tf(self, freq, doc_id): 
 		return float(freq)/ float(self.doc_max_freq.get(str(doc_id),1))
 
 	def calc_idf(self, df):
@@ -49,8 +49,7 @@ class VSM:
 
 		try: 
 			es = Elasticsearch("http://localhost:9200", basic_auth=("elastic", self.password))
-			
-			# Μέτρηση συχνοτήτων των όρων του query
+		
 			for token in query_tokens:
 				query_token_counts[token] = query_token_counts.get(token, 0) + 1
 
@@ -85,8 +84,7 @@ class VSM:
 					if doc_id not in doc_vector:
 						doc_vector[doc_id] = {}
 					doc_vector[doc_id][token] = weight
-
-			# Υπολογισμός Cosine 
+ 
 			query_magnitude = math.sqrt(sum(w ** 2 for w in query_vector.values()))
 			if query_magnitude == 0:
 				return []
@@ -103,7 +101,6 @@ class VSM:
 				
 				doc_scores[doc_id] = score
 
-			# Ταξινόμηση και επιστροφή των top 10
 			ranked_docs = sorted(doc_scores.items(), key=lambda x: x[1], reverse=True)
 			return ranked_docs[:10]
 
@@ -114,15 +111,3 @@ class VSM:
 		finally:
 			if es:
 				es.close()
-
-if __name__ == "__main__":
-	q = TextProcessing()
-	query_tokens = q.get_query_user()
-
-	my_vsm = VSM()
-	my_vsm.get_statistics()
-	
-	results = my_vsm.search(query_tokens)
-	print("VSM Scores:")
-	for doc_id, score in results:
-		print(f"Document ID: {doc_id} Score: {score:.1f}")
