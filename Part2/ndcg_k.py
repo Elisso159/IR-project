@@ -3,19 +3,19 @@ import os
 from bm25 import OkapiBM25
 from vsm import VSM
 from text_proc import TextProcessing
-#from rff import RFF
 from elasticsearch import Elasticsearch, helpers
 
 from rank_bm25 import BM25Okapi
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
 from gowpy.feature_extraction.gow import TwidfVectorizer
+from sentence_transformers import SentenceTransformer
+from sklearn.metrics.pairwise import cosine_similarity
 
 
 class NDCG:
     def __init__(self, k, user_query):
         self.k = k
-        self.password = "*****"
+        self.password = "*******"
         self.index = "query_index"
         self.user_query = user_query
 
@@ -119,20 +119,6 @@ class NDCG:
         finally:
             if es:
                 es.close()
-
-    '''def evaluate_rff_fusion(self):
-        _, ground_truth = self.get_verified_ranking()
-        if not ground_truth:
-            return 0.0
-
-        bm25_results = self.get_scores_okapi_bm25()
-        vsm_results = self.get_scores_vsm()
-
-        rrf = RFF(bm25_results,vsm_results, k=60, top_n=15)
-        fused_results=rrf.calculate_rff()
-        ranked = [ground_truth.get(str(int(doc_id)), 0) for doc_id, _ in fused_results]
-
-        return self.ndcg(ranked, list(ground_truth.values()))'''
 
     @staticmethod
     def get_all_queries_from_index():
@@ -280,6 +266,27 @@ class NDCG:
         return self.ndcg(ranked, list(ground_truth.values()))
 
 
+    def evaluate_contexual_embeddings(self):
+        _, ground_truth = self.get_verified_ranking()
+
+        if not ground_truth:
+            return 0.0
+
+        doc_ids, corpus_texts = self.get_docs_from_elastic()
+
+        if not doc_ids:
+            return 0.0
+
+        model = SentenceTransformer('sentence-transformers/msmarco-MiniLM-L6-v3')
+        doc_embeddings=model.encode(corpus_texts,show_progress_bar=False)
+        query_embending=model.encode([self.user_query], show_progress_bar=False)
+        scores=cosine_similarity(query_embending,doc_embeddings).flatten()
+        results=list(zip(doc_ids, scores))
+        sorted_results= sorted(results,key=lambda x: x[1], reverse=True)[:self.k]
+        ranked = [ground_truth.get(str(int(doc_id)), 0) if ground_truth.get(str(int(doc_id)), 0) is not None else 0 for doc_id, _ in sorted_results]
+
+        return self.ndcg(ranked, list(ground_truth.values()))
+
 
         
 
@@ -294,8 +301,8 @@ if __name__ == "__main__":
         total_vsm_custom=[]
         total_vsm_library=[]
         total_gowpy=[]
-        #total_rff = []
-
+        total_cont_emb=[]
+    
         for q_item in all_queries:
             qn = q_item["qn"]
             query_text = q_item["qu"]
@@ -312,20 +319,22 @@ if __name__ == "__main__":
             score_vsm_custom= evaluator_ndcg.evaluate_vsm()
             score_vsm_library=evaluator_ndcg.evaluate_library_vsm()
             score_gowpy=evaluator_ndcg.evaluate_word_of_graphs()
-            #score_rff = evaluator_ndcg.evaluate_rff_fusion()
+            score_cont_emb=evaluator_ndcg.evaluate_contexual_embeddings()
 
             total_bm25_custom.append(score_bm25_custom)
             total_bm25_library.append(score_bm25_library)
             total_vsm_custom.append(score_vsm_custom)
             total_vsm_library.append(score_vsm_library)
             total_gowpy.append(score_gowpy)
-            #total_rff.append(score_rff)
+            total_cont_emb.append(score_cont_emb)
 
             print(f"Custom BM25: {score_bm25_custom:.4f} | Library BM25: {score_bm25_library:.4f}") 
             print(f"Custom VSM: {score_vsm_custom:.4f} | Library VSM: {score_vsm_library:.4f}")
-            print(f"Graph of Words:{score_gowpy:.4f}\n")
+            print(f"Graph of Words:{score_gowpy:.4f}")
+            print(f"Contexual Embeddings:{score_cont_emb:.4f}\n")
 
-        # Τελικοί μέσοι όροι (Mean NDCG@15)
+
+        # Mean NDCG@15
         if total_bm25_custom:
             print("\nMean NDCG@15")
             print(f"Mean Custom BM25: {np.mean(total_bm25_custom):.4f}")
@@ -333,12 +342,10 @@ if __name__ == "__main__":
             print(f"Mean Custom VSM: {np.mean(total_vsm_custom):.4f}")
             print(f"Mean Library VSM: {np.mean(total_vsm_library):.4f}")
             print(f"Mean Gowpy: {np.mean(total_gowpy):.4f}")
-
+            print(f"Mean Contexual Embeddings: {np.mean(total_cont_emb):.4f}")
 
     except KeyboardInterrupt:
         print("\nΈξοδος...")
-
-
 
 
 
