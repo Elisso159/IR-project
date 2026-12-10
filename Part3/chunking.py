@@ -5,7 +5,7 @@ import string
 from elasticsearch import Elasticsearch, helpers
 from sentence_transformers import SentenceTransformer
 
-password = "********"
+password = "******"
 word_embemding_model="BAAI/bge-small-en-v1.5"
 
 def get_cf(file_path):
@@ -123,7 +123,7 @@ try:
     for file in file_paths:
         documents.extend(get_cf(file))
 
-    print(f"Συνολικά συλλέχθηκαν {len(documents)} έγγραφα από τα αρχεία")
+    print(f"Συνολικά συλλέχθηκαν {len(documents)} έγγραφα")
 
     docs=[doc["chunk_text"] for doc in documents]
     embeddings=st_model.encode(docs, batch_size=16, normalize_embeddings=True, show_progress_bar=True,)
@@ -135,10 +135,10 @@ try:
 
     success, _ = helpers.bulk(es, actions, chunk_size=200)
     es.indices.refresh(index=index_name)
-    print(f"Ολοκληρώθηκε το indexing {success} εγγράφων με embeddings.")
+    print(f"Ολοκληρώθηκε το indexing")
 
 except Exception as e:
-    print("Αποτυχία σύνδεσης ή εκτέλεσης με σφάλμα:", e)
+    print("Σφάλμα:", e)
 
 finally:
     es.close()
