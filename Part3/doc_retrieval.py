@@ -62,7 +62,7 @@ try:
 	for i, doc in enumerate(results, start=1):
 		bm25_val = f"{doc['bm25_score']:.4f}" if doc["bm25_score"] is not None else "Not in top 10"
 		knn_val = f"{doc['knn_score']:.4f}" if doc["knn_score"] is not None else "Not in top 10"
-		print(f"{i}. rn={doc.get('rn')} | RRF={doc['rrf_score']:.4f} |"f"BM25={bm25_val} | kNN={knn_val} | ti={doc.get('ti')}")
+		print(f"{i}. rn={doc.get('rn')} -> RRF={doc['rrf_score']:.4f} |"f"BM25={bm25_val} | kNN={knn_val}")
 
 
 except Exception as e:
