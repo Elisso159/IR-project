@@ -3,12 +3,17 @@ from sentence_transformers import SentenceTransformer
 from query_transformation import QueryTransformation, QueryExpansion, QueryContruction
 from reranking import Reranker
 
-password="********"
+from pathlib import Path
+import json
+
+import subprocess
+
+password="*********"
 index="cystic_fibrosis_2"
 model="BAAI/bge-small-en-v1.5"
 
-N=10
-topK=5
+N=5
+topK=3
 rff_k=50
 
 def rrf(bm25_res, knn_res):
@@ -91,6 +96,7 @@ def pre_retrieval(es, model):
 
 
 try:	
+	subprocess.run(["sudo","systemctl", "start", "elasticsearch"], check=False)
 	es=Elasticsearch("http://localhost:9200", basic_auth=("elastic", password))
 	st_model=SentenceTransformer(model, device="cpu")
 
@@ -104,15 +110,25 @@ try:
 
 	print("\nAfter Reranking:")
 	rerank = Reranker()
-	reranked_docs= rerank.select(query=query, docs=results, topK=4, min_score=-1.0)
+	reranked_docs= rerank.select(query=query, docs=results, topK=3, min_score=-1.0)
 	for i, doc in enumerate(reranked_docs, start=1):
 		bm25_val = f"{doc['bm25_score']:.4f}" if doc["bm25_score"] is not None else "Not in top 10"
 		knn_val = f"{doc['knn_score']:.4f}" if doc["knn_score"] is not None else "Not in top 10"
 		print(f"{i}. rn={doc.get('rn')} -> RRF={doc['rrf_score']:.4f} |"f"BM25={bm25_val} | kNN={knn_val}")
 
+	if not reranked_docs:
+		docs = results[:topK]
+	else:
+		docs= reranked_docs
+
+	ranked_docs_file=Path("ranked_docs.json")
+
+	with ranked_docs_file.open("w", encoding="utf-8") as f:
+		json.dump({"query":query, "docs":docs}, f, ensure_ascii=False, indent=2)
 
 except Exception as e:
 	print("Σφάλμα:",e)
 
 finally:
 	es.close()
+	subprocess.run(["sudo","systemctl", "stop", "elasticsearch"], check=False)
