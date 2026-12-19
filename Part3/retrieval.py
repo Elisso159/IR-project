@@ -4,7 +4,6 @@ from query_transformation import QueryTransformation, QueryExpansion, QueryContr
 from reranking import Reranker
 
 from pathlib import Path
-import time
 import json
 
 
