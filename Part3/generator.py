@@ -60,28 +60,31 @@ class Generator:
 		return response.strip()
 
 
-if __name__=="__main__":
-	ranked_docs_file=Path("ranked_docs.json")
 
-	if not ranked_docs_file:
-		print("Docs not found")
 
-	else:
-		try:
-			with ranked_docs_file.open("r", encoding="utf-8") as f:
-				payload=json.load(f)
+	def start_generation(self):
+		ranked_docs_file=Path("ranked_docs.json")
 
-			query=payload.get("query", "")
-			reranked_docs=payload.get("docs", [])
+		if not ranked_docs_file.exists():
+			return "Ranked docs not found"
 
-			print("\nGenerating Answer with Ollama")
-			gen = Generator()
-			gen_answer= gen.generate(query=query, docs=reranked_docs)
-			print(f"Answer:\n{gen_answer}")
+		else:
+			try:
+				with ranked_docs_file.open("r", encoding="utf-8") as f:
+					payload=json.load(f)
 
-		finally:
-			if ranked_docs_file.exists():
-				ranked_docs_file.unlink()
+				query=payload.get("query", "")
+				reranked_docs=payload.get("docs", [])
+
+				gen = Generator()
+				gen_answer= gen.generate(query=query, docs=reranked_docs)
+				print(f"Answer:\n{gen_answer}")
+
+				return gen_answer
+
+			finally:
+				if ranked_docs_file.exists():
+					ranked_docs_file.unlink()
 
 
 
