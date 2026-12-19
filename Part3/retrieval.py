@@ -7,8 +7,6 @@ from pathlib import Path
 import time
 import json
 
-import subprocess 
-
 
 class Retriever:	
 	def __init__(self):
