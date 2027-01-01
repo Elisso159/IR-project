@@ -1,0 +1,9 @@
+python-dotenv
+elasticsearch 8.x
+nltk
+rank-bm25
+scikit-learn
+gowpy
+sentence-transformers
+torch
+transformers
