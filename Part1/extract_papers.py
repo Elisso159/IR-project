@@ -2,11 +2,13 @@ import os
 import re
 import unicodedata
 import string
+
+from dotenv import load_dotenv
 from elasticsearch import Elasticsearch, helpers
 from inverted_index import InvIndexing
 from text_proc import TextProcessing
 
-password = "*******"
+load_dotenv()
 
 def get_cf(file_path):
     with open(file_path, 'r', encoding='utf-8', errors='ignore') as cff:
@@ -72,13 +74,27 @@ def get_cf(file_path):
 
     return data
 
+es=None
+
 try:
     #Σύνδεση με Elasticsearch 
-    es = Elasticsearch("http://localhost:9200", basic_auth=("elastic", password))
+    es_url=os.getenv("ELASTIC_URL", "http://localhost:9200")
+    es_user=os.getenv("ELASTIC_USER", "elastic")
+    es_password=os.getenv("ELASTIC_PASSWORD", "")
+    es_index_name=os.getenv("DOCS_INDEX", "cystic_fibrosis")
+    es_inv_index_name=os.getenv("INVERTED_FILE_INDEX", "my_inverted_index")
+
+
+    base_dir=os.getenv("CF_BASE_DIR", "").strip()
+    files=os.getenv("CF_DOC_FILES", "cf74, cf75, cf76, cf77, cf78, cf79")
+    file_names = [f.strip() for f in files.split(",") if f.strip()]
+    file_paths = [os.path.join(base_dir, f) for f in file_names]
+
+
+    es=Elasticsearch(es_url, basic_auth=(es_user, es_password))
     info = es.info()
     print("Επιτυχής σύνδεση")
     
-    index_name = "cystic_fibrosis"
 
     mapping = {
         "mappings": {
@@ -99,30 +115,22 @@ try:
     }
 
     # Δημιουργία Index στη βάση
-    if es.indices.exists(index=index_name):
-        es.indices.delete(index=index_name)
+    if es.indices.exists(index=es_index_name):
+        es.indices.delete(index=es_index_name)
 
-    es.indices.create(index=index_name, body=mapping)
-    print(f"Το index '{index_name}' δημιουργήθηκε με επιτυχία.")
-
-    # Ανάγνωση αρχείων
-    # base_dir = ../data"
-    base_dir = "/home/totoro/Έγγραφα/University/Seventh_Semester/Ανάκτηση_Πληροφορίας/Project/cfc"
-    file_names = ['cf74', 'cf75', 'cf76', 'cf77', 'cf78', 'cf79']
-    file_paths = [os.path.join(base_dir, f) for f in file_names]
+    es.indices.create(index=es_index_name, body=mapping)
+    print(f"Το index '{es_index_name}' δημιουργήθηκε με επιτυχία.")
 
     documents = []
     for file in file_paths:
         documents.extend(get_cf(file))
 
-    print(f"Συνολικά συλλέχθηκαν {len(documents)} έγγραφα από τα αρχεία")
-
     papers = []
     for doc in documents:
         doc_id = doc.get("rn")
-        if not es.exists(index=index_name, id=doc_id):
+        if doc_id is not None and not es.exists(index=es_index_name, id=doc_id):
             papers.append({
-                "_index": index_name,
+                "_index": es_index_name,
                 "_id": doc_id,  
                 "_source": doc
             })
@@ -138,10 +146,12 @@ try:
     invIndex.build_indexing(documents)
     invIndex.save_index_to_elastic_search()
 
-    es.indices.refresh(index="my_inverted_index")
+    es.indices.refresh(index=es_inv_index_name)
 
-except Exception as e:
-    print("Αποτυχία σύνδεσης ή εκτέλεσης με σφάλμα:", e)
+except Exception:
+    import traceback
+    traceback.print_exc()
 
 finally:
-    es.close()
+    if es is not None:
+        es.close()
