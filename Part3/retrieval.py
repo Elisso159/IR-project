@@ -1,3 +1,4 @@
+from dotenv import load_dotenv
 from elasticsearch import Elasticsearch, helpers
 from sentence_transformers import SentenceTransformer 
 from query_transformation import QueryTransformation, QueryExpansion, QueryContruction
@@ -6,13 +7,16 @@ from reranking import Reranker
 from pathlib import Path
 import json
 
+load_dotenv()
 
 class Retriever:	
 	def __init__(self):
-		self.index="cystic_fibrosis_2"
-		self.password="******"
+		self.index=os.getenv("INVERTED_FILE_INDEX_2", "cystic_fibrosis_2")
+		self.password=os.getenv("ELASTIC_PASSWORD","")
+		self.url=os.getenv("ELASTIC_URL", "http://localhost:9200")
+		self.user=os.getenv("ELASTIC_USER", "elastic")
 		self.model="BAAI/bge-small-en-v1.5"
-		self.es=Elasticsearch("http://localhost:9200", basic_auth=("elastic", self.password))
+		self.es=Elasticsearch(self.url, basic_auth=(self.user, self.password))
 		self.st_model=SentenceTransformer(self.model, device="cpu")
 
 		self.N=5
