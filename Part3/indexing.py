@@ -2,10 +2,18 @@ import os
 import re
 import unicodedata
 import string
+
+from dotenv import load_dotenv
 from elasticsearch import Elasticsearch, helpers
 from sentence_transformers import SentenceTransformer
 
-password = "********"
+load_dotenv()
+
+password = os.getenv("ELASTIC_PASSWORD","")
+index = os.getenv("INVERTED_FILE_INDEX_2", "cystic_fibrosis_2")
+url=os.getenv("ELASTIC_URL", "http://localhost:9200")
+user=os.getenv("ELASTIC_USER", "elastic")
+
 word_embemding_model="BAAI/bge-small-en-v1.5"
 
 def get_cf(file_path):
@@ -74,16 +82,17 @@ def get_cf(file_path):
 
     return data
 
+es=None 
+
 try:
     #Σύνδεση με Elasticsearch 
-    es = Elasticsearch("http://localhost:9200", basic_auth=("elastic", password))
+    es = Elasticsearch(url, basic_auth=(user, password))
     info = es.info()
     print("Επιτυχής σύνδεση")
 
     st_model = SentenceTransformer(word_embemding_model, device="cpu")
     dimensions=st_model.get_embedding_dimension()
     
-    index_name = "cystic_fibrosis_2"
 
     mapping = {
         "mappings": {
@@ -107,16 +116,16 @@ try:
     }
 
     # Δημιουργία Index στη βάση
-    if es.indices.exists(index=index_name):
-        es.indices.delete(index=index_name)
+    if es.indices.exists(index=index):
+        es.indices.delete(index=index)
 
-    es.indices.create(index=index_name, body=mapping)
-    print(f"Το index '{index_name}' δημιουργήθηκε με επιτυχία.")
+    es.indices.create(index=index, body=mapping)
+    print(f"Το index '{index}' δημιουργήθηκε με επιτυχία.")
 
     # Ανάγνωση αρχείων
-    # base_dir = ../data"
-    base_dir = "/home/totoro/Έγγραφα/University/Seventh_Semester/Ανάκτηση_Πληροφορίας/Project/cfc"
-    file_names = ['cf74', 'cf75', 'cf76', 'cf77', 'cf78', 'cf79']
+    base_dir = os.getenv("CF_BASE_DIR", "")
+    files = os.getenv("CF_DOC_FILES", "cf74, cf75, cf76, cf77, cf78, cf79")
+    file_names = [f.strip() for f in files.split(",") if f.strip()]
     file_paths = [os.path.join(base_dir, f) for f in file_names]
 
     documents = []
@@ -131,14 +140,15 @@ try:
     actions =[]
     for doc, v in zip(documents, embeddings):
         doc["embedding"]=v.tolist()
-        actions.append({"_index":index_name, "_id":doc.get("rn"), "_source":doc,})
+        actions.append({"_index":index, "_id":doc.get("rn"), "_source":doc,})
 
     success, _ = helpers.bulk(es, actions, chunk_size=200)
-    es.indices.refresh(index=index_name)
+    es.indices.refresh(index=index)
     print(f"Ολοκληρώθηκε το indexing")
 
 except Exception as e:
     print("Σφάλμα:", e)
 
 finally:
-    es.close()
+    if es:
+        es.close()
