@@ -1,3 +1,5 @@
+import os
+
 from dotenv import load_dotenv
 from elasticsearch import Elasticsearch, helpers
 from sentence_transformers import SentenceTransformer 
