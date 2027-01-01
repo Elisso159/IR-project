@@ -1,6 +1,10 @@
 import os
 import re
+
+from dotenv import load_dotenv
 from elasticsearch import Elasticsearch, helpers
+
+load_dotenv()
 
 def relevance_paper(text):
     relevance = []
@@ -72,11 +76,19 @@ def get_cf(file_path):
 
 try:
     # Σύνδεση με Elasticsearch 
-    es = Elasticsearch("http://localhost:9200", basic_auth=("elastic", "*******"))
+    es_url=os.getenv("ELASTIC_URL", "http://localhost:9200")
+    es_user=os.getenv("ELASTIC_USER", "elastic")
+    es_password=os.getenv("ELASTIC_PASSWORD", "")
+    es_index_name=os.getenv("QUERY_INDEX", "query_index").strip()
+
+    base_dir=os.getenv("CF_BASE_DIR", "").strip()
+    file_name=os.getenv("QUERY_FILE", "cfquery")
+    file_path= os.path.join(base_dir, file_name) 
+
+    es = Elasticsearch(es_url, basic_auth=(es_user, es_password))
     info = es.info()
     print("Επιτυχής σύνδεση")
     
-    index_name = "query_index"
 
     mapping = {
         "mappings": {
@@ -96,16 +108,12 @@ try:
     }
 
     # Δημιουργία Index στη βάση
-    if es.indices.exists(index=index_name):
-        es.indices.delete(index=index_name)
+    if es.indices.exists(index=es_index_name):
+        es.indices.delete(index=es_index_name)
 
-    es.indices.create(index=index_name, body=mapping)
-    print(f"Το index '{index_name}' δημιουργήθηκε με επιτυχία.")
+    es.indices.create(index=es_index_name, body=mapping)
+    print(f"Το index '{es_index_name}' δημιουργήθηκε με επιτυχία.")
 
-    # Ανάγνωση αρχείου
-    base_dir = "/home/totoro/Έγγραφα/University/Seventh_Semester/Ανάκτηση_Πληροφορίας/Project/cfc"
-    file_name = 'cfquery' 
-    file_path = os.path.join(base_dir, file_name)
 
     # Ανάκτηση δεδομένων ερωτημάτων
     documents = get_cf(file_path)
@@ -116,9 +124,9 @@ try:
     queries = []
     for doc in documents:
         doc_id = doc.get("qn")
-        if doc_id and not es.exists(index=index_name, id=doc_id):
+        if doc_id and not es.exists(index=es_index_name, id=doc_id):
             queries.append({
-                "_index": index_name,
+                "_index": es_index_name,
                 "_id": doc_id,  
                 "_source": doc
             })
@@ -133,4 +141,6 @@ except Exception as e:
     print("Αποτυχία σύνδεσης ή εκτέλεσης με σφάλμα:", e)
 
 finally:
-    es.close()
+    if es is not None:
+        es.close()
+
