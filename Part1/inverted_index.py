@@ -1,23 +1,32 @@
 import math
 import re
 import nltk
+import os
+
+from dotenv import load_dotenv
 from elasticsearch import Elasticsearch, helpers
 from collections import defaultdict
 from text_proc import TextProcessing
 from nltk.corpus import stopwords
+
+load_dotenv()
 
 class InvIndexing:
     def __init__(self, fields=[]):
         self.fields = fields
         self.index = defaultdict(dict)  
         self.docs_length = {}
-        self.total_docs = 1239
+        self.total_docs = int(os.getenv("TOTAL_DOCS", "1239"))
         self.avg_doc_length = 0.0
-        self.index_name = "my_inverted_index"
+        self.index_name = os.getenv("INVERTED_FILE_INDEX","my_inverted_index")
         self.doc_max_freqs = {}
-        self.password = "*******"
+
+        self.es_url=os.getenv("ELASTIC_URL", "http://localhost:9200")
+        self.es_user=os.getenv("ELASTIC_USER", "elastic").strip()
+        self.password = os.getenv("ELASTIC_PASSWORD","")
 
         nltk.download('stopwords', quiet=True)
+        self.include_ngrams = False
   
     def build_indexing(self, docs):
         self.index.clear()
@@ -41,10 +50,10 @@ class InvIndexing:
             if hasattr(tp, 'stop_words'):
                 tokens = [t for t in tokens if t not in tp.stop_words]
 
-            tokens = tp.stemming(tokens)
             tokens = tp.lemmatization(tokens)
 
-            tokens = tp.generate_ngrams(tokens)
+            if self.include_ngrams:
+                tokens = tp.generate_ngrams(tokens)
 
             doc_len = len(tokens)
             self.docs_length[doc_id] = doc_len
@@ -70,7 +79,7 @@ class InvIndexing:
 
 
     def save_index_to_elastic_search(self):
-        es = Elasticsearch("http://localhost:9200", basic_auth=("elastic", self.password))
+        es = Elasticsearch(self.es_url, basic_auth=(self.es_user, self.password))
         try:
             if es.indices.exists(index=self.index_name):
                 es.indices.delete(index=self.index_name)
@@ -122,6 +131,4 @@ class InvIndexing:
         finally:
             es.close()
 
-    def search_word_in_docs(self, word):
-        word = word.lower()
-        return self.index.get(word, {})
+
