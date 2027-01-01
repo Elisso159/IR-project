@@ -1,5 +1,8 @@
 import numpy as np
 import os
+
+from dotenv import load_dotenv
+
 from bm25 import OkapiBM25
 from vsm import VSM
 from text_proc import TextProcessing
@@ -12,11 +15,18 @@ from sentence_transformers import SentenceTransformer
 from sklearn.metrics.pairwise import cosine_similarity
 
 
+load_dotenv()
+
 class NDCG:
     def __init__(self, k, user_query):
         self.k = k
-        self.password = "*******"
-        self.index = "query_index"
+        self.password =os.getenv("ELASTIC_PASSWORD","")
+        self.inverted_file_index=os.getenv("INVERTED_FILE_INDEX", "my_inverted_index")
+        self.docs_index=os.getenv("DOCS_INDEX","cystic_fibrosis")
+        self.query_index = os.getenv("QUERY_INDEX", "query_index")
+        self.url=os.getenv("ELASTIC_URL", "http://localhost:9200")
+        self.user=os.getenv("ELASTIC_USER", "elastic")
+
         self.user_query = user_query
 
 
@@ -90,10 +100,10 @@ class NDCG:
     def get_verified_ranking(self):
         es = None
         try:
-            es = Elasticsearch("http://localhost:9200", basic_auth=("elastic", self.password))
+            es = Elasticsearch(self.url, basic_auth=(self.user, self.password))
             clean_query = str(self.user_query).strip()
 
-            res = es.search(index=self.index, query={"match": {"qu": clean_query}},size=1)
+            res = es.search(index=self.query_index, query={"match": {"qu": clean_query}},size=1)
 
             hits = res["hits"]["hits"]
             if not hits:
@@ -124,10 +134,15 @@ class NDCG:
     def get_all_queries_from_index():
         es = None
         queries_list = []
+        password =os.getenv("ELASTIC_PASSWORD","")
+        query_index = os.getenv("QUERY_INDEX", "query_index")
+        url=os.getenv("ELASTIC_URL", "http://localhost:9200")
+        user=os.getenv("ELASTIC_USER", "elastic")
+
         try:
-            es = Elasticsearch("http://localhost:9200", basic_auth=("elastic", "703d1bed99E!"))
+            es = Elasticsearch(url, basic_auth=(user,password))
             response = es.search(
-                index="query_index",
+                index=query_index,
                 query={"match_all": {}},
                 size=100
             )
@@ -147,9 +162,9 @@ class NDCG:
     def get_docs_from_elastic(self):
         es = None
         try:
-            es = Elasticsearch("http://localhost:9200", basic_auth=("elastic", self.password))
+            es = Elasticsearch(self.url, basic_auth=(self.user, self.password))
             response = es.search(
-                index="cystic_fibrosis", 
+                index=self.docs_index, 
                 query={"match_all": {}}, 
                 size=1239
             )
@@ -334,7 +349,7 @@ if __name__ == "__main__":
             print(f"Contexual Embeddings:{score_cont_emb:.4f}\n")
 
 
-        # Mean NDCG@15
+        # Τελικοί μέσοι όροι (Mean NDCG@15)
         if total_bm25_custom:
             print("\nMean NDCG@15")
             print(f"Mean Custom BM25: {np.mean(total_bm25_custom):.4f}")
