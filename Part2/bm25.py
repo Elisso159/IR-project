@@ -1,11 +1,20 @@
 import math
+import os
+
+from dotenv import load_dotenv
 from elasticsearch import Elasticsearch
+
+load_dotenv()
 
 class OkapiBM25:
     def __init__(self, k1, b, epsilon):
         self.doc_id = "collection_metadata"
-        self.password = "********"
-        self.index = "my_inverted_index"
+
+        self.password = os.getenv("ELASTIC_PASSWORD","")
+        self.index = os.getenv("INVERTED_FILE_INDEX", "my_inverted_index")
+        self.url=os.getenv("ELASTIC_URL", "http://localhost:9200")
+        self.user=os.getenv("ELASTIC_USER", "elastic")
+
         self.k1 = k1
         self.b = b
         self.epsilon = epsilon
@@ -14,13 +23,10 @@ class OkapiBM25:
         self.total_docs = 0  
         self.idf = {}
 
-    def get_statistics(self, index_name=None):
-        if index_name is None:
-            index_name = self.index
-            
+    def get_statistics(self):
         es = None
         try: 
-            es = Elasticsearch("http://localhost:9200", basic_auth=("elastic", self.password))
+            es = Elasticsearch(self.url, basic_auth=(self.user, self.password))
             res = es.get(index=self.index, id=self.doc_id)
             metadata_doc = res["_source"]
 
@@ -29,7 +35,7 @@ class OkapiBM25:
             self.doc_length = metadata_doc.get("doc_length", {})
             return self.total_docs, self.avg_doc_length, self.doc_length
         except Exception as e:
-            print(f"Αποτυχία σύνδεσης ή ανάγνωσης metadata για το {index_name}:", e)
+            print(f"Αποτυχία σύνδεσης ή ανάγνωσης metadata για το {self.index}:", e)
             return 0, 0.0, {}
         finally:
             if es:
@@ -53,7 +59,7 @@ class OkapiBM25:
         doc_scores = {}
         self.idf = {}
         try: 
-            es = Elasticsearch("http://localhost:9200", basic_auth=("elastic", self.password))
+            es = Elasticsearch(self.url, basic_auth=(self.user, self.password))
 
             res = es.mget(index=self.index, body={"ids": query_tokens})
 
@@ -70,6 +76,7 @@ class OkapiBM25:
                 df = source["df"]
                 postings = source["postings"]
 
+        
                 idf = self.calc_idf(df, self.total_docs)
                 self.idf[term_id] = idf
                 idf_sum += idf
@@ -95,15 +102,15 @@ class OkapiBM25:
 
                     d = self.doc_length.get(doc_id, self.avg_doc_length)
                         
-                    
+                    # Υπολογισμός tf
                     tf = self.calc_tf(freq, d, self.avg_doc_length)
 
                     score_part = idf * tf 
                     doc_scores[doc_id] = doc_scores.get(doc_id, 0.0) + score_part
 
-           
+      
             ranked_docs = sorted(doc_scores.items(), key=lambda x: x[1], reverse=True)
-            return ranked_docs[:10]
+            return ranked_docs[:15]
 
         except Exception as e:
             print("Αποτυχία σύνδεσης ή εκτέλεσης με σφάλμα:", e)
@@ -112,3 +119,4 @@ class OkapiBM25:
         finally:
             if es:
                 es.close()
+
